@@ -1,0 +1,230 @@
+// NightBid — Privacy-First Sealed-Bid Procurement & Treasury Auctions on Midnight
+// Copyright (C) 2026 NightBid Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+pragma language_version >= 0.20;
+
+import CompactStandardLibrary;
+
+export enum AuctionPhase {
+  OPEN,
+  REVEAL,
+  SETTLED
+}
+
+// --- Public On-Chain Ledger State -------------------------------------------
+export ledger phase: AuctionPhase;
+export ledger round: Counter;
+export ledger bidCount: Uint<64>;
+export ledger minReserve: Uint<64>;
+export ledger maxBudget: Uint<64>;
+export ledger adminPk: Bytes<32>;
+export ledger auditorPk: Bytes<32>;
+export ledger winningBid: Uint<64>;
+export ledger winningCommitment: Bytes<32>;
+export ledger winnerNullifier: Bytes<32>;
+export ledger auditReceipt: Bytes<32>;
+
+// Domain-separated per-round bidder nullifier -> hiding bid commitment.
+// Only 32-byte opaque hashes exist on-chain during OPEN; amounts stay private.
+export ledger commitments: Map<Bytes<32>, Bytes<32>>;
+
+// --- Private Off-Chain Bidder / Admin Witnesses -----------------------------
+witness localSecretKey(): Bytes<32>;
+witness privateBidAmount(): Uint<64>;
+witness privateBidSalt(): Bytes<32>;
+
+// --- Pure Helper Circuits ---------------------------------------------------
+circuit deriveAdminPk(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([
+    pad(32, "nightbid:admin:v1:"),
+    kernel.self().bytes,
+    sk
+  ]);
+}
+
+circuit deriveBidderNullifier(sk: Bytes<32>, roundBytes: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<4, Bytes<32>>>([
+    pad(32, "nightbid:nullifier:v1:"),
+    kernel.self().bytes,
+    roundBytes,
+    sk
+  ]);
+}
+
+circuit deriveHidingSalt(sk: Bytes<32>, roundBytes: Bytes<32>, userSalt: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "nightbid:salt:v1:"),
+    kernel.self().bytes,
+    roundBytes,
+    sk,
+    userSalt
+  ]);
+}
+
+circuit deriveAuditReceipt(
+  winCommit: Bytes<32>,
+  auditor: Bytes<32>,
+  roundBytes: Bytes<32>,
+  winAmountBytes: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<6, Bytes<32>>>([
+    pad(32, "nightbid:audit:v1:"),
+    kernel.self().bytes,
+    roundBytes,
+    winCommit,
+    auditor,
+    winAmountBytes
+  ]);
+}
+
+// --- Contract Initialization ------------------------------------------------
+constructor(
+  initialMinReserve: Uint<64>,
+  initialMaxBudget: Uint<64>,
+  initialAuditorPk: Bytes<32>
+) {
+  const pubReserve = disclose(initialMinReserve);
+  const pubBudget = disclose(initialMaxBudget);
+  assert(pubReserve > 0, "Minimum reserve must be positive");
+  assert(pubBudget >= pubReserve, "Max budget must be >= min reserve");
+
+  round.increment(1);
+  phase = AuctionPhase.OPEN;
+  bidCount = 0 as Uint<64>;
+  minReserve = pubReserve;
+  maxBudget = pubBudget;
+  adminPk = disclose(deriveAdminPk(localSecretKey()));
+  auditorPk = disclose(initialAuditorPk);
+  winningBid = 0 as Uint<64>;
+  winningCommitment = pad(32, "");
+  winnerNullifier = pad(32, "");
+  auditReceipt = pad(32, "");
+}
+
+// --- Stage 1: Zero-Knowledge Sealed Bid Submission --------------------------
+// Proves in ZK that `minReserve <= bid <= maxBudget` and that the caller holds
+// a unique per-round bidder nullifier, without revealing the bid amount or identity.
+export circuit submitSealedBid(): [] {
+  assert(phase == AuctionPhase.OPEN, "Auction round is not open for sealed bids");
+
+  const amount = privateBidAmount();
+  const userSalt = privateBidSalt();
+  const sk = localSecretKey();
+
+  // Zero-knowledge range & policy compliance check: evaluated inside the
+  // circuit so failing constraints abort on the prover's device without disclosing `amount`.
+  assert(amount >= minReserve, "Bid falls below minimum reserve floor");
+  assert(amount <= maxBudget, "Bid exceeds approved treasury budget ceiling");
+
+  const roundBytes = round as Field as Bytes<32>;
+  const nullifier = disclose(deriveBidderNullifier(sk, roundBytes));
+  assert(!commitments.member(nullifier), "Bidder already submitted a sealed bid this round");
+
+  const hidingSalt = deriveHidingSalt(sk, roundBytes, userSalt);
+  const commitment = persistentCommit<Uint<64>>(amount, hidingSalt);
+
+  commitments.insert(nullifier, commitment);
+  bidCount = ((bidCount + (1 as Uint<64>)) as Uint<64>);
+}
+
+// --- Stage 2: Admin Transitions Auction to Selective Reveal Phase -----------
+export circuit openRevealPhase(): [] {
+  assert(phase == AuctionPhase.OPEN, "Auction is not in OPEN phase");
+  assert(bidCount > 0, "Cannot open reveal phase with zero bids");
+  assert(
+    adminPk == disclose(deriveAdminPk(localSecretKey())),
+    "Only RFP admin may open the reveal phase"
+  );
+  phase = AuctionPhase.REVEAL;
+}
+
+// --- Stage 3: Selective Reveal (Winning / Contending Quotes Only) -----------
+// Losing bidders never need to reveal their bids on-chain; only bidders who
+// choose to open their commitment prove `(amount, salt, sk)` against the ledger.
+// Lowest qualifying procurement bid wins.
+export circuit revealBid(): [] {
+  assert(phase == AuctionPhase.REVEAL, "Auction is not in REVEAL phase");
+
+  const amount = privateBidAmount();
+  const userSalt = privateBidSalt();
+  const sk = localSecretKey();
+  const roundBytes = round as Field as Bytes<32>;
+
+  const nullifier = disclose(deriveBidderNullifier(sk, roundBytes));
+  assert(commitments.member(nullifier), "No sealed bid commitment found for bidder");
+
+  const hidingSalt = deriveHidingSalt(sk, roundBytes, userSalt);
+  const recomputed = persistentCommit<Uint<64>>(amount, hidingSalt);
+  assert(commitments.lookup(nullifier) == recomputed, "Preimage does not match sealed commitment");
+
+  // Re-assert treasury bounds at reveal time as defense in depth.
+  assert(amount >= minReserve, "Revealed bid below reserve");
+  assert(amount <= maxBudget, "Revealed bid above budget");
+
+  const disclosedAmount = disclose(amount);
+  const disclosedCommit = disclose(recomputed);
+
+  if (winningBid == 0 || disclosedAmount < winningBid) {
+    winningBid = disclosedAmount;
+    winningCommitment = disclosedCommit;
+    winnerNullifier = nullifier;
+  }
+}
+
+// --- Stage 4: Finalize Settlement & Issue Selective Compliance Receipt ------
+export circuit finalizeAndIssueAuditReceipt(): [] {
+  assert(phase == AuctionPhase.REVEAL, "Auction is not in REVEAL phase");
+  assert(winningBid > 0, "No valid bid revealed yet");
+  assert(
+    adminPk == disclose(deriveAdminPk(localSecretKey())),
+    "Only RFP admin may finalize auction settlement"
+  );
+
+  const roundBytes = round as Field as Bytes<32>;
+  const winAmountBytes = winningBid as Field as Bytes<32>;
+  auditReceipt = disclose(
+    deriveAuditReceipt(winningCommitment, auditorPk, roundBytes, winAmountBytes)
+  );
+  phase = AuctionPhase.SETTLED;
+}
+
+// --- Optional: Start Next Procurement Round ---------------------------------
+export circuit startNextRound(
+  nextMinReserve: Uint<64>,
+  nextMaxBudget: Uint<64>,
+  nextAuditorPk: Bytes<32>
+): [] {
+  assert(phase == AuctionPhase.SETTLED, "Current round must be settled first");
+  assert(
+    adminPk == disclose(deriveAdminPk(localSecretKey())),
+    "Only RFP admin may start a new procurement round"
+  );
+
+  const pubReserve = disclose(nextMinReserve);
+  const pubBudget = disclose(nextMaxBudget);
+  assert(pubReserve > 0, "Minimum reserve must be positive");
+  assert(pubBudget >= pubReserve, "Max budget must be >= min reserve");
+
+  round.increment(1);
+  phase = AuctionPhase.OPEN;
+  bidCount = 0 as Uint<64>;
+  minReserve = pubReserve;
+  maxBudget = pubBudget;
+  auditorPk = disclose(nextAuditorPk);
+  winningBid = 0 as Uint<64>;
+  winningCommitment = pad(32, "");
+  winnerNullifier = pad(32, "");
+  auditReceipt = pad(32, "");
+}

@@ -1,0 +1,20 @@
+{
+  "name": "nightbid-midnight",
+  "version": "1.0.0",
+  "description": "NightBid — Privacy-First Sealed-Bid Procurement & Treasury Auctions on Midnight Network (Apache-2.0)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test tests/nightbid.test.mjs",
+    "compact:compile": "compact compile contracts/nightbid.compact managed/nightbid",
+    "compact:compile:skip-zk": "compact compile --skip-zk contracts/nightbid.compact managed/nightbid"
+  },
+  "keywords": [
+    "midnight",
+    "midnightntwrk",
+    "compact",
+    "zero-knowledge",
+    "sealed-bid",
+    "privacy"
+  ]
+}

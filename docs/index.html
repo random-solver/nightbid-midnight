@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NightBid — Privacy-First Sealed-Bid Procurement on Midnight</title>
+  <style>
+    :root {
+      --bg: #070913;
+      --panel: #0e1326;
+      --panel-2: #141b36;
+      --border: #252f59;
+      --text: #e8ecf8;
+      --muted: #98a4cc;
+      --accent: #7c5cff;
+      --cyan: #22d3ee;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #161b3a 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1220px; margin: 0 auto; padding: 24px 20px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--cyan));
+      display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #050814;
+      box-shadow: 0 0 28px rgba(124, 92, 255, 0.35);
+    }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .nav-pills { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pill {
+      font-size: 12px; font-family: var(--mono);
+      padding: 7px 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--panel);
+      color: var(--text); cursor: pointer;
+    }
+    .pill.badge-green { border-color: rgba(52, 211, 153, 0.4); color: var(--green); }
+    .pill.badge-violet { border-color: rgba(124, 92, 255, 0.5); color: #c4b5fd; }
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px; }
+    .col-5 { grid-column: span 5; }
+    .col-7 { grid-column: span 7; }
+    .col-6 { grid-column: span 6; }
+    .col-12 { grid-column: span 12; }
+    @media (max-width: 960px) { .col-5, .col-7, .col-6 { grid-column: span 12; } }
+    .card {
+      background: rgba(14, 19, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 15px; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--cyan); font-family: var(--mono);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .phase-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 22px;
+    }
+    .step {
+      padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel); font-size: 12px; color: var(--muted);
+    }
+    .step strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 2px; }
+    .step.active {
+      border-color: var(--cyan); background: rgba(34, 211, 238, 0.09);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.14);
+    }
+    .step.done { border-color: rgba(52, 211, 153, 0.45); }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: #090d1b;
+      color: var(--text); font-family: var(--mono); font-size: 13px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: 1px solid transparent;
+      font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.15s ease;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #5b3df5); color: white; }
+    .btn-cyan { background: rgba(34, 211, 238, 0.16); border-color: rgba(34, 211, 238, 0.45); color: var(--cyan); }
+    .btn-green { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+    .btn-ghost { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+    .status-banner {
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 12px;
+      font-family: var(--mono); border: 1px solid var(--border); background: #090d1c;
+    }
+    .status-ok { border-color: rgba(52, 211, 153, 0.5); color: var(--green); }
+    .status-err { border-color: rgba(248, 113, 113, 0.5); color: var(--red); }
+    .kv {
+      display: grid; grid-template-columns: 165px 1fr; gap: 6px 12px;
+      font-size: 12px; font-family: var(--mono); padding: 6px 0;
+      border-bottom: 1px dashed rgba(37, 47, 89, 0.6);
+    }
+    .kv:last-child { border-bottom: none; }
+    .kv .k { color: var(--muted); }
+    .kv .v { color: var(--text); word-break: break-all; }
+    .v-hidden { color: var(--green) !important; }
+    .v-public { color: var(--amber) !important; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(37, 47, 89, 0.65); }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    .tag {
+      display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px;
+      font-family: var(--mono); border: 1px solid var(--border);
+    }
+    .tag-priv { color: var(--green); border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.08); }
+    .tag-pub { color: var(--amber); border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.08); }
+    .tag-win { color: var(--cyan); border-color: rgba(34, 211, 238, 0.5); background: rgba(34, 211, 238, 0.12); }
+    pre {
+      margin: 0; padding: 14px; border-radius: 10px; background: #050811;
+      border: 1px solid var(--border); color: #cbd5f5; font-family: var(--mono);
+      font-size: 11.5px; overflow-x: auto; max-height: 320px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">NB</div>
+        <div>
+          <h1>NightBid — Privacy-First Sealed-Bid Procurement</h1>
+          <div class="subtitle">Zero-Knowledge Reverse Auctions on Midnight Network (Compact &amp; Selective Compliance)</div>
+        </div>
+      </div>
+      <div class="nav-pills">
+        <span id="lace-status" class="pill badge-violet">Checking Midnight Lace…</span>
+        <a class="pill" href="./slides.html">Pitch Deck (9 Slides)</a>
+        <a class="pill" href="https://github.com/random-solver/nightbid-midnight" target="_blank" rel="noreferrer">GitHub Repo</a>
+        <a class="pill badge-green" href="https://github.com/random-solver/nightbid-midnight/tree/main/managed/nightbid" target="_blank" rel="noreferrer">compactc v0.36.1 Compiled</a>
+      </div>
+    </header>
+
+    <section class="phase-bar">
+      <div id="step-1" class="step active"><strong>1. Configure RFP</strong>Set reserve floor, budget ceiling &amp; auditor</div>
+      <div id="step-2" class="step"><strong>2. Sealed Bids (ZK)</strong>Prove bounds privately; publish nullifier + commit</div>
+      <div id="step-3" class="step"><strong>3. Selective Reveal</strong>Only contending bidders open; lowest wins</div>
+      <div id="step-4" class="step"><strong>4. Audit Receipt</strong>Emit compliance proof for auditorPk</div>
+    </section>
+
+    <div class="grid">
+      <div class="col-5">
+        <div class="card" style="margin-bottom: 18px;">
+          <h2>RFP Contract Config <span id="round-label" class="tag">ROUND #1</span></h2>
+          <div class="field-row">
+            <div>
+              <label for="min-reserve">Min Reserve Floor (USD)</label>
+              <input id="min-reserve" type="number" value="10000" min="1" />
+            </div>
+            <div>
+              <label for="max-budget">Max Treasury Budget (USD)</label>
+              <input id="max-budget" type="number" value="100000" min="1" />
+            </div>
+          </div>
+          <div>
+            <label for="auditor-pk">Compliance Auditor Public Key (Bytes&lt;32&gt;)</label>
+            <input id="auditor-pk" type="text" value="0x8a4f2c901d77b6e3c91a442d8e5f1b20a9c8e7d6c5b4a39281706f5e4d3c2b1a" />
+          </div>
+          <div class="btn-row">
+            <button id="btn-deploy" class="btn-primary">Deploy / Reset RFP Round</button>
+            <button id="btn-next-round" class="btn-ghost" disabled>Start Next Round</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Submit ZK Sealed Bid <span class="tag tag-priv">WITNESS STAY LOCAL</span></h2>
+          <div class="field-row">
+            <div>
+              <label for="vendor-select">Vendor Persona (Local Key)</label>
+              <select id="vendor-select">
+                <option value="A">Vendor A — Apex Security Audit</option>
+                <option value="B">Vendor B — Meridian Zero-Knowledge</option>
+                <option value="C">Vendor C — Citadel Infra Labs</option>
+                <option value="D">Vendor D — Rogue / Test Edge Case</option>
+              </select>
+            </div>
+            <div>
+              <label for="bid-amount">Private Quote Amount (USD)</label>
+              <input id="bid-amount" type="number" value="64500" min="1" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-submit-bid" class="btn-cyan">Generate ZK Proof &amp; Submit Bid</button>
+            <button id="btn-open-reveal" class="btn-primary" disabled>Admin: Open Reveal</button>
+            <button id="btn-finalize" class="btn-green" disabled>Admin: Finalize &amp; Issue Receipt</button>
+          </div>
+          <div id="action-status" class="status-banner">Ready. Configure RFP bounds or submit sealed bids using Vendor A / B / C.</div>
+        </div>
+      </div>
+
+      <div class="col-7">
+        <div class="card" style="margin-bottom: 18px;">
+          <h2>Privacy Boundary Inspector <span id="phase-badge" class="tag tag-pub">PHASE: OPEN</span></h2>
+          <div class="grid" style="gap: 14px;">
+            <div class="col-6">
+              <div style="font-size: 12px; font-weight: 700; color: var(--green); margin-bottom: 6px;">CLIENT WITNESSES (NEVER ON-CHAIN)</div>
+              <div class="kv"><span class="k">privateBidAmount()</span><span id="insp-amount" class="v v-hidden">64,500 USD (local only)</span></div>
+              <div class="kv"><span class="k">privateBidSalt()</span><span id="insp-salt" class="v v-hidden">256-bit local random</span></div>
+              <div class="kv"><span class="k">localSecretKey()</span><span id="insp-sk" class="v v-hidden">Zero-knowledge witness</span></div>
+              <div class="kv"><span class="k">Losing Quotes</span><span class="v v-hidden">Never revealed even post-settlement</span></div>
+            </div>
+            <div class="col-6">
+              <div style="font-size: 12px; font-weight: 700; color: var(--amber); margin-bottom: 6px;">MIDNIGHT PUBLIC LEDGER STATE</div>
+              <div class="kv"><span class="k">commitments.size</span><span id="led-count" class="v v-public">0</span></div>
+              <div class="kv"><span class="k">minReserve / maxBudget</span><span id="led-bounds" class="v v-public">10,000 / 100,000</span></div>
+              <div class="kv"><span class="k">winningBid</span><span id="led-win-bid" class="v v-public">0 (hidden)</span></div>
+              <div class="kv"><span class="k">auditReceipt</span><span id="led-receipt" class="v">pending settlement</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>On-Chain Commitments &amp; Selective Reveal <span class="tag">ZK MAP</span></h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Vendor (Local Label)</th>
+                <th>Public Nullifier (Bytes32)</th>
+                <th>Sealed Commitment</th>
+                <th>On-Chain Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="bids-tbody">
+              <tr><td colspan="5" style="color: var(--muted);">No sealed bids submitted yet in Round #1.</td></tr>
+            </tbody>
+          </table>
+          <div class="btn-row">
+            <button id="btn-download-receipt" class="btn-green" disabled>Download Compliance Receipt JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="card">
+          <h2>Verified Midnight Compact Smart Contract (<a href="https://github.com/random-solver/nightbid-midnight/blob/main/contracts/nightbid.compact" target="_blank" rel="noreferrer">contracts/nightbid.compact</a>)</h2>
+          <pre id="compact-preview">pragma language_version &gt;= 0.20;
+import CompactStandardLibrary;
+
+export enum AuctionPhase { OPEN, REVEAL, SETTLED }
+export ledger phase: AuctionPhase;
+export ledger round: Counter;
+export ledger bidCount: Uint&lt;64&gt;;
+export ledger minReserve: Uint&lt;64&gt;;
+export ledger maxBudget: Uint&lt;64&gt;;
+export ledger commitments: Map&lt;Bytes&lt;32&gt;, Bytes&lt;32&gt;&gt;;
+
+witness localSecretKey(): Bytes&lt;32&gt;;
+witness privateBidAmount(): Uint&lt;64&gt;;
+witness privateBidSalt(): Bytes&lt;32&gt;;
+
+export circuit submitSealedBid(): [] {
+  assert(phase == AuctionPhase.OPEN, "Auction round is not open for sealed bids");
+  const amount = privateBidAmount();
+  const userSalt = privateBidSalt();
+  const sk = localSecretKey();
+
+  // Zero-knowledge policy compliance check — aborts locally without disclosing amount
+  assert(amount &gt;= minReserve, "Bid falls below minimum reserve floor");
+  assert(amount &lt;= maxBudget, "Bid exceeds approved treasury budget ceiling");
+
+  const nullifier = disclose(deriveBidderNullifier(sk, round as Field as Bytes&lt;32&gt;));
+  assert(!commitments.member(nullifier), "Bidder already submitted a sealed bid this round");
+  commitments.insert(nullifier, persistentCommit&lt;Uint&lt;64&gt;&gt;(amount, deriveHidingSalt(sk, round as Field as Bytes&lt;32&gt;, userSalt)));
+  bidCount = ((bidCount + (1 as Uint&lt;64&gt;)) as Uint&lt;64&gt;);
+}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const enc = new TextEncoder();
+    async function sha256Hex(...chunks) {
+      const total = chunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) { merged.set(c, off); off += c.length; }
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", merged));
+      return "0x" + Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+    }
+    function strBytes(s) { return enc.encode(s); }
+    function u64Bytes(n) {
+      const b = new Uint8Array(8);
+      new DataView(b.buffer).setBigUint64(0, BigInt(n));
+      return b;
+    }
+    function randHex() {
+      const b = crypto.getRandomValues(new Uint8Array(32));
+      return "0x" + Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+    }
+    function shortHex(h) { return h ? h.slice(0, 10) + "…" + h.slice(-6) : ""; }
+
+    const presetKeys = {
+      A: "0x11111111111111111111111111111111111111111111111111111111111111a1",
+      B: "0x22222222222222222222222222222222222222222222222222222222222222b2",
+      C: "0x33333333333333333333333333333333333333333333333333333333333333c3",
+      D: "0x44444444444444444444444444444444444444444444444444444444444444d4"
+    };
+    const defaultAmounts = { A: 64500, B: 48250, C: 55000, D: 5000 };
+
+    const state = {
+      contractAddr: randHex(),
+      round: 1,
+      phase: "OPEN",
+      minReserve: 10000,
+      maxBudget: 100000,
+      auditorPk: document.getElementById("auditor-pk").value.trim(),
+      bids: [],
+      winningBid: 0,
+      winningCommitment: "",
+      winnerNullifier: "",
+      auditReceipt: ""
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    async function checkLace() {
+      const badge = el("lace-status");
+      if (window.midnight && window.midnight.mnLace) {
+        badge.textContent = "Midnight Lace Detected";
+      } else {
+        badge.textContent = "ZK Circuit Sandbox Active";
+      }
+    }
+
+    function setBanner(msg, ok = true) {
+      const b = el("action-status");
+      b.textContent = msg;
+      b.className = "status-banner " + (ok ? "status-ok" : "status-err");
+    }
+
+    function render() {
+      el("round-label").textContent = "ROUND #" + state.round;
+      el("phase-badge").textContent = "PHASE: " + state.phase;
+      el("led-count").textContent = String(state.bids.length);
+      el("led-bounds").textContent = state.minReserve.toLocaleString() + " / " + state.maxBudget.toLocaleString() + " USD";
+      el("led-win-bid").textContent = state.winningBid > 0 ? state.winningBid.toLocaleString() + " USD (winner)" : "0 (all quotes hidden)";
+      el("led-receipt").textContent = state.auditReceipt ? shortHex(state.auditReceipt) : "pending settlement";
+
+      el("step-1").className = "step " + (state.bids.length === 0 && state.phase === "OPEN" ? "active" : "done");
+      el("step-2").className = "step " + (state.phase === "OPEN" && state.bids.length > 0 ? "active" : (state.phase !== "OPEN" ? "done" : ""));
+      el("step-3").className = "step " + (state.phase === "REVEAL" ? "active" : (state.phase === "SETTLED" ? "done" : ""));
+      el("step-4").className = "step " + (state.phase === "SETTLED" ? "active done" : "");
+
+      el("btn-submit-bid").disabled = state.phase !== "OPEN";
+      el("btn-open-reveal").disabled = !(state.phase === "OPEN" && state.bids.length > 0);
+      el("btn-finalize").disabled = !(state.phase === "REVEAL" && state.winningBid > 0);
+      el("btn-download-receipt").disabled = state.phase !== "SETTLED";
+      el("btn-next-round").disabled = state.phase !== "SETTLED";
+
+      const tbody = el("bids-tbody");
+      if (!state.bids.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color: var(--muted);">No sealed bids submitted yet in Round #' + state.round + '.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = "";
+      for (const bid of state.bids) {
+        const tr = document.createElement("tr");
+        const isWin = state.winnerNullifier === bid.nullifier;
+        const statusHtml = bid.revealed
+          ? (isWin ? '<span class="tag tag-win">WINNER: $' + bid.amount.toLocaleString() + '</span>' : '<span class="tag">Revealed: $' + bid.amount.toLocaleString() + '</span>')
+          : '<span class="tag tag-priv">SEALED (Hidden)</span>';
+        const btnHtml = state.phase === "REVEAL" && !bid.revealed
+          ? '<button class="btn-cyan" data-reveal="' + bid.nullifier + '" style="padding:5px 10px;font-size:11px;">Reveal Preimage</button>'
+          : (state.phase === "SETTLED" && !bid.revealed ? '<span style="color:var(--green);font-size:11px;">Kept Private</span>' : '—');
+        tr.innerHTML = "<td>Vendor " + bid.vendor + "</td><td>" + shortHex(bid.nullifier) + "</td><td>" + shortHex(bid.commitment) + "</td><td>" + statusHtml + "</td><td>" + btnHtml + "</td>";
+        tbody.appendChild(tr);
+      }
+      tbody.querySelectorAll("button[data-reveal]").forEach(btn => {
+        btn.addEventListener("click", () => handleReveal(btn.getAttribute("data-reveal")));
+      });
+    }
+
+    el("vendor-select").addEventListener("change", (e) => {
+      const v = e.target.value;
+      el("bid-amount").value = defaultAmounts[v] || 50000;
+      el("insp-amount").textContent = Number(el("bid-amount").value).toLocaleString() + " USD (local only)";
+    });
+
+    el("bid-amount").addEventListener("input", () => {
+      el("insp-amount").textContent = Number(el("bid-amount").value || 0).toLocaleString() + " USD (local only)";
+    });
+
+    el("btn-deploy").addEventListener("click", () => {
+      const reserve = Number(el("min-reserve").value);
+      const budget = Number(el("max-budget").value);
+      if (!(reserve > 0) || budget < reserve) {
+        setBanner("Constructor failed: maxBudget must be >= minReserve > 0.", false);
+        return;
+      }
+      state.contractAddr = randHex();
+      state.round = 1;
+      state.phase = "OPEN";
+      state.minReserve = reserve;
+      state.maxBudget = budget;
+      state.auditorPk = el("auditor-pk").value.trim() || randHex();
+      state.bids = [];
+      state.winningBid = 0;
+      state.winningCommitment = "";
+      state.winnerNullifier = "";
+      state.auditReceipt = "";
+      setBanner("RFP Round #1 deployed. Zero-knowledge bounds [" + reserve.toLocaleString() + ", " + budget.toLocaleString() + "] active.", true);
+      render();
+    });
+
+    el("btn-submit-bid").addEventListener("click", async () => {
+      if (state.phase !== "OPEN") return;
+      const vendor = el("vendor-select").value;
+      const amount = Number(el("bid-amount").value);
+      if (amount < state.minReserve) {
+        setBanner("ZK Proof Aborted Locally: Bid $" + amount.toLocaleString() + " falls below minimum reserve $" + state.minReserve.toLocaleString() + ". Nothing published on-chain.", false);
+        return;
+      }
+      if (amount > state.maxBudget) {
+        setBanner("ZK Proof Aborted Locally: Bid $" + amount.toLocaleString() + " exceeds treasury ceiling $" + state.maxBudget.toLocaleString() + ". Nothing published on-chain.", false);
+        return;
+      }
+      const sk = presetKeys[vendor];
+      const nullifier = await sha256Hex(strBytes("nightbid:nullifier:v1:"), strBytes(state.contractAddr), u64Bytes(state.round), strBytes(sk));
+      if (state.bids.some(b => b.nullifier === nullifier)) {
+        setBanner("Anti-Sybil Assert Failed: Vendor " + vendor + " already committed nullifier " + shortHex(nullifier) + " in Round #" + state.round + ".", false);
+        return;
+      }
+      const salt = randHex();
+      const hidingSalt = await sha256Hex(strBytes("nightbid:salt:v1:"), strBytes(state.contractAddr), u64Bytes(state.round), strBytes(sk), strBytes(salt));
+      const commitment = await sha256Hex(strBytes("nightbid:commit:v1:"), u64Bytes(amount), strBytes(hidingSalt));
+      state.bids.push({ vendor, amount, salt, nullifier, commitment, revealed: false });
+      el("insp-salt").textContent = shortHex(hidingSalt) + " (local only)";
+      el("insp-sk").textContent = shortHex(sk) + " (never leaves browser)";
+      setBanner("Vendor " + vendor + " ZK proof accepted! Only nullifier + commitment committed on-chain; $" + amount.toLocaleString() + " stayed private.", true);
+      render();
+    });
+
+    el("btn-open-reveal").addEventListener("click", () => {
+      state.phase = "REVEAL";
+      setBanner("Admin opened REVEAL phase. Contending bidders may selectively reveal; losing vendors remain permanently private.", true);
+      render();
+    });
+
+    function handleReveal(nullifier) {
+      const bid = state.bids.find(b => b.nullifier === nullifier);
+      if (!bid) return;
+      bid.revealed = true;
+      if (state.winningBid === 0 || bid.amount < state.winningBid) {
+        state.winningBid = bid.amount;
+        state.winningCommitment = bid.commitment;
+        state.winnerNullifier = bid.nullifier;
+      }
+      setBanner("Vendor " + bid.vendor + " revealed verified quote $" + bid.amount.toLocaleString() + ". Current lowest qualifying bid: $" + state.winningBid.toLocaleString() + ".", true);
+      render();
+    }
+
+    el("btn-finalize").addEventListener("click", async () => {
+      state.auditReceipt = await sha256Hex(
+        strBytes("nightbid:audit:v1:"),
+        strBytes(state.contractAddr),
+        u64Bytes(state.round),
+        strBytes(state.winningCommitment),
+        strBytes(state.auditorPk),
+        u64Bytes(state.winningBid)
+      );
+      state.phase = "SETTLED";
+      const hiddenCount = state.bids.filter(b => !b.revealed).length;
+      setBanner("Settlement finalized! Audit receipt issued to auditorPk. " + hiddenCount + " non-winning quote(s) remained permanently private.", true);
+      render();
+    });
+
+    el("btn-next-round").addEventListener("click", () => {
+      state.round += 1;
+      state.phase = "OPEN";
+      state.bids = [];
+      state.winningBid = 0;
+      state.winningCommitment = "";
+      state.winnerNullifier = "";
+      state.auditReceipt = "";
+      setBanner("Started Procurement Round #" + state.round + ". Fresh per-round nullifiers unlink all prior bids.", true);
+      render();
+    });
+
+    el("btn-download-receipt").addEventListener("click", () => {
+      const payload = {
+        protocol: "NightBid Midnight Compact v1",
+        contractAddress: state.contractAddr,
+        round: state.round,
+        phase: state.phase,
+        auditorPk: state.auditorPk,
+        winningBidUsd: state.winningBid,
+        winningCommitment: state.winningCommitment,
+        winnerNullifier: state.winnerNullifier,
+        auditReceipt: state.auditReceipt,
+        totalSealedBids: state.bids.length,
+        unrevealedBidsCount: state.bids.filter(b => !b.revealed).length,
+        issuedAt: new Date().toISOString()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nightbid-round-" + state.round + "-compliance-receipt.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    checkLace();
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NightBid — Midnight WaveHack Wave 3 Pitch Deck</title>
+  <style>
+    :root {
+      --bg: #070913;
+      --card: #0f152b;
+      --border: #273261;
+      --text: #eef2ff;
+      --muted: #9aa7d1;
+      --accent: #7c5cff;
+      --cyan: #22d3ee;
+      --green: #34d399;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 26px; border-bottom: 1px solid var(--border); background: #0a0e1d;
+    }
+    .deck-wrap { flex: 1; display: grid; place-items: center; padding: 28px 20px; }
+    .slide {
+      display: none; width: 100%; max-width: 1040px; min-height: 560px;
+      background: radial-gradient(circle at top right, #181f42 0%, var(--card) 60%);
+      border: 1px solid var(--border); border-radius: 18px; padding: 48px 54px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); flex-direction: column; justify-content: space-between;
+    }
+    .slide.active { display: flex; }
+    .eyebrow {
+      font-family: var(--mono); font-size: 12px; text-transform: uppercase;
+      letter-spacing: 0.14em; color: var(--cyan); margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 18px; font-size: 40px; letter-spacing: -0.02em; line-height: 1.15; }
+    h2 { margin: 0 0 16px; font-size: 32px; letter-spacing: -0.02em; }
+    p, li { font-size: 18px; line-height: 1.55; color: #cbd5f5; }
+    ul { padding-left: 22px; margin: 12px 0; }
+    li { margin-bottom: 10px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 18px; }
+    .box {
+      background: rgba(7, 9, 19, 0.72); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px;
+    }
+    .box h3 { margin: 0 0 8px; font-size: 16px; color: var(--green); font-family: var(--mono); }
+    pre {
+      background: #050811; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; font-family: var(--mono); font-size: 13px; color: #dbeafe; overflow-x: auto;
+    }
+    .controls { display: flex; gap: 10px; align-items: center; }
+    button, a.btn {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    .slide-num { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+    @media print {
+      header { display: none; }
+      .slide { display: flex !important; page-break-after: always; margin-bottom: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="font-family: var(--mono); font-size: 13px;">
+      <strong style="color: var(--cyan);">NightBid</strong> · Midnight WaveHack Wave 3 Pitch Deck
+    </div>
+    <div class="controls">
+      <a class="btn" href="./index.html">Live dApp</a>
+      <button id="prev">← Prev</button>
+      <span id="counter" class="slide-num">1 / 9</span>
+      <button id="next" class="primary">Next →</button>
+    </div>
+  </header>
+
+  <main class="deck-wrap">
+    <section class="slide active">
+      <div>
+        <div class="eyebrow">Midnight WaveHack Wave 3 · Apache-2.0</div>
+        <h1>NightBid</h1>
+        <p style="font-size: 24px; color: var(--cyan); margin-top: 0;">Privacy-First Sealed-Bid Procurement &amp; Treasury Auctions on Midnight</p>
+        <p>Zero-knowledge vendor quotes verified by <code>Compact</code> smart contracts — hiding losing bids forever while emitting auditable compliance receipts.</p>
+      </div>
+      <div class="cols">
+        <div class="box"><h3>Built With</h3><p style="font-size:15px;">Midnight Compact (compactc v0.36.1) · PersistentCommit · Per-Round Nullifiers · Browser Witness SDK</p></div>
+        <div class="box"><h3>Live Links</h3><p style="font-size:15px;">Demo: random-solver.github.io/nightbid-midnight<br/>Repo: github.com/random-solver/nightbid-midnight</p></div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">02 · The Problem</div>
+        <h2>Public Ledgers Break Institutional Procurement</h2>
+        <ul>
+          <li><strong>Quote Leakage:</strong> Competitors front-run and undercut transparent on-chain DAO RFP bids.</li>
+          <li><strong>Margin Exposure:</strong> Losing vendors expose proprietary cost structures permanently on-chain.</li>
+          <li><strong>Trusted Server Failure:</strong> Off-chain email/SaaS RFPs hide bid manipulation and lack cryptographic proof of bounds.</li>
+        </ul>
+      </div>
+      <div class="box"><h3>What Institutions Actually Need</h3><p style="font-size:16px;">Prove every vendor meets reserve and budget rules publicly — while keeping losing quotes confidential forever.</p></div>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">03 · Why Midnight &amp; Compact</div>
+        <h2>Programmable Data Protection Out of the Box</h2>
+        <div class="cols">
+          <div class="box">
+            <h3>Private Witnesses (Client)</h3>
+            <p style="font-size:15px;"><code>localSecretKey()</code>, <code>privateBidAmount()</code>, and <code>privateBidSalt()</code> stay on the vendor device and never cross the network.</p>
+          </div>
+          <div class="box">
+            <h3>Public Ledger + Selective Disclosure</h3>
+            <p style="font-size:15px;">Compact's static disclosure checker guarantees zero accidental witness leaks to ledger fields unless explicitly wrapped in <code>disclose()</code>.</p>
+          </div>
+        </div>
+      </div>
+      <div class="box"><h3>Cryptographic Primitive</h3><p style="font-size:15px;">Uses Compact's built-in <code>persistentCommit&lt;Uint&lt;64&gt;&gt;(amount, hidingSalt)</code> + contract-scoped <code>kernel.self().bytes</code> domain separation.</p></div>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">04 · Protocol Architecture</div>
+        <h2>4-Stage Sealed Reverse Auction Lifecycle</h2>
+        <pre>Constructor  ─▶ Sets minReserve, maxBudget, adminPk, auditorPk (round = 1, OPEN)
+submitSealedBid() ─▶ ZK proof: minReserve &lt;= amount &lt;= maxBudget &amp; unique nullifier
+openRevealPhase() ─▶ Admin closes bidding cleanly (OPEN -&gt; REVEAL)
+revealBid()       ─▶ Winning/contending vendors prove preimage; lowest valid quote wins
+finalizeAndIssueAuditReceipt() ─▶ Emits deterministic auditReceipt bound to auditorPk</pre>
+      </div>
+      <p style="font-size:15px;">Multi-round ready via <code>startNextRound()</code> — generating fresh unlinkable nullifiers per round.</p>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">05 · Zero-Knowledge Circuit Invariants</div>
+        <h2>What the Contract Proves vs. What Stays Private</h2>
+        <div class="cols">
+          <div class="box">
+            <h3>Proven in ZK (Publicly Verified)</h3>
+            <ul style="font-size:15px;">
+              <li>Bid obeys <code>minReserve &lt;= bid &lt;= maxBudget</code></li>
+              <li>Exactly one sealed quote per bidder per round</li>
+              <li>Revealed winner matches earlier sealed commitment</li>
+              <li>Only authorized RFP admin changes phases</li>
+            </ul>
+          </div>
+          <div class="box">
+            <h3>Kept Private Forever</h3>
+            <ul style="font-size:15px;">
+              <li>Every unrevealed losing vendor quote</li>
+              <li>Vendor identity across separate RFP rounds</li>
+              <li>Secret keys and high-entropy commitment salts</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="box"><h3>Compliance Ready</h3><p style="font-size:15px;">Deterministic <code>auditReceipt = H("nightbid:audit:v1:", contract, round, winCommit, auditorPk, winBid)</code>.</p></div>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">06 · Live Interactive Workstation</div>
+        <h2>End-to-End Browser ZK Sandbox + Lace Hook</h2>
+        <ul>
+          <li>Configure any RFP reserve floor, treasury ceiling, and auditor public key.</li>
+          <li>Watch out-of-range bids abort locally before touching the ledger.</li>
+          <li>Inspect real-time <strong>Client Witness vs. Public Midnight Ledger</strong> state side-by-side.</li>
+          <li>Settle auctions via selective reveal and export signed JSON Compliance Receipts.</li>
+        </ul>
+      </div>
+      <div class="box"><h3>Try Live</h3><p style="font-size:15px;">https://random-solver.github.io/nightbid-midnight/</p></div>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">07 · Real Compilation &amp; Verification</div>
+        <h2>Compiled with Official Midnight compactc v0.36.1</h2>
+        <ul>
+          <li><code>contracts/nightbid.compact</code> compiles cleanly in GitHub Actions against official <code>midnightntwrk/compact</code> release <strong>v0.36.1</strong> (Language version 0.28).</li>
+          <li>Generates Midnight TypeScript/ZKIR contract artifacts (<code>managed/nightbid/</code>).</li>
+          <li>Automated Node invariant test suite verifies bounds rejection, anti-Sybil nullifiers, tampered-preimage rejection, selective reveal, and multi-round unlinkability.</li>
+        </ul>
+      </div>
+      <div class="box"><h3>Apache-2.0 Open Source</h3><p style="font-size:15px;">Public repository tagged with topic <code>midnightntwrk</code> and full Apache License 2.0.</p></div>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">08 · Target Market &amp; Adoption</div>
+        <h2>High-Value Enterprise &amp; DAO Use Cases</h2>
+        <div class="cols">
+          <div class="box"><h3>DAO Treasury &amp; Grants</h3><p style="font-size:15px;">Private OTC block-trade RFQs, liquidity provisioning tenders, and security audit bidding.</p></div>
+          <div class="box"><h3>Enterprise Supply Chain</h3><p style="font-size:15px;">Sealed vendor RFPs where procurement rules are publicly verifiable without exposing supplier margins.</p></div>
+        </div>
+      </div>
+      <p style="font-size:15px;">Extensible to Vickrey second-price auctions and Midnight Zswap native escrow settlement.</p>
+    </section>
+
+    <section class="slide">
+      <div>
+        <div class="eyebrow">09 · Roadmap</div>
+        <h2>From Wave 3 Prototype to Midnight Mainnet</h2>
+        <ul>
+          <li><strong>Wave 3 (Current):</strong> Compact contract compiled on <code>v0.36.1</code>, live ZK workstation UI, invariant test suite, and selective compliance receipts.</li>
+          <li><strong>Next Milestone:</strong> Wire Midnight.js proof server &amp; Lace wallet browser transactions onto Midnight testnet with Zswap shielded bid collateral.</li>
+          <li><strong>Production:</strong> Encrypted off-chain auditor viewing-key envelopes &amp; DAO multi-sig admin adapters.</li>
+        </ul>
+      </div>
+      <div class="box"><h3>Thank You</h3><p style="font-size:15px;">Repo: https://github.com/random-solver/nightbid-midnight · Live dApp: https://random-solver.github.io/nightbid-midnight/</p></div>
+    </section>
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    let idx = 0;
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+      document.getElementById("counter").textContent = (idx + 1) + " / " + slides.length;
+    }
+    document.getElementById("prev").onclick = () => show(idx - 1);
+    document.getElementById("next").onclick = () => show(idx + 1);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") show(idx + 1);
+      if (e.key === "ArrowLeft") show(idx - 1);
+    });
+  </script>
+</body>
+</html>

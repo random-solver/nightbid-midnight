@@ -1,0 +1,61 @@
+{
+  "manifest-version": "1",
+  "compiler-version": "0.36.1",
+  "compiler-commit": "7fa3a117c5e7efe9d2c51da04263e5f0b3509144",
+  "language-version": "0.28.0",
+  "runtime-version": "0.21.0",
+  "compiler": {
+    "type": "directory",
+    "contract-info.json": {
+      "type": "file",
+      "size": 4621,
+      "hash": "7fbe78d3b2f7f5dc98a70585600a1ede6a3cef2e654bd4b1f4d72a5ebe067a33"
+    }
+  },
+  "contract": {
+    "type": "directory",
+    "index.d.ts": {
+      "type": "file",
+      "size": 4171,
+      "hash": "7d7568271f9bb533a413f94865191467dab922e4026cb932d185e117c7dd4fae"
+    },
+    "index.js": {
+      "type": "file",
+      "size": 143481,
+      "hash": "c9fce34b2fe3d2b1b5ae2ce834ce5596e63a24c537db0bb445ce7f0d9c88c734"
+    },
+    "index.js.map": {
+      "type": "file",
+      "size": 4817,
+      "hash": "5788ccb5b29c0d2de4027eca4c7ebc5de484efe7f2f4e585d370ae5f16d2f99f"
+    }
+  },
+  "zkir": {
+    "type": "directory",
+    "finalizeAndIssueAuditReceipt.zkir": {
+      "type": "file",
+      "size": 6390,
+      "hash": "c1133c954f8ba0f2e41c4f529f5757d9453de02f16193f966bec351065014149"
+    },
+    "openRevealPhase.zkir": {
+      "type": "file",
+      "size": 3142,
+      "hash": "065ebfa660e246244755b50e4b01f697223c3b3d8d5100cbb2091be1377dcad6"
+    },
+    "revealBid.zkir": {
+      "type": "file",
+      "size": 8613,
+      "hash": "49a1f3ceb1dd2ea7f3a37159ba72cb9697c85e81035e1db426b91ed148da57cd"
+    },
+    "startNextRound.zkir": {
+      "type": "file",
+      "size": 5897,
+      "hash": "c43a361e0416f5be56f7855825c1143ffab93c202426ace190b03e3668b023db"
+    },
+    "submitSealedBid.zkir": {
+      "type": "file",
+      "size": 7183,
+      "hash": "43e2bef19b257a6c4e47ed931f78c3cc2243b9f6b357180700eae5e4025c9682"
+    }
+  }
+}
