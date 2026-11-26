@@ -18,7 +18,7 @@ function pad32(ascii) {
 
 function u64ToBytes32(value) {
   const n = BigInt(value);
-  if (n < 0n) throw new RangeError("Uint<64> cannot be negative");
+  if (n < 0n || n > 0xffffffffffffffffn) throw new RangeError("Uint<64> must be within [0, 2^64 - 1]");
   const buf = Buffer.alloc(32, 0);
   buf.writeBigUInt64BE(n, 24);
   return buf;

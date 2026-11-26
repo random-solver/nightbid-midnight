@@ -147,3 +147,66 @@ test("detectMidnightLace handles headless Node environment gracefully", async ()
   const res = await detectMidnightLace({});
   assert.deepEqual(res, { installed: false, connected: false, providerName: null });
 });
+
+test("NightBid enforces phase guards, admin auth, Uint<64> bounds, and non-overwriting higher reveals", () => {
+  const contractAddr = randomBytes32Hex();
+  const adminSk = randomBytes32Hex();
+  const auditorPk = randomBytes32Hex();
+
+  assert.throws(
+    () => new NightBidLedger({ contractAddrHex: contractAddr, adminSecretKeyHex: adminSk, minReserve: 0n, maxBudget: 100n, auditorPkHex: auditorPk }),
+    /Minimum reserve must be positive/
+  );
+  assert.throws(
+    () => new NightBidLedger({ contractAddrHex: contractAddr, adminSecretKeyHex: adminSk, minReserve: 500n, maxBudget: 100n, auditorPkHex: auditorPk }),
+    /Max budget must be >= min reserve/
+  );
+  assert.throws(
+    () => createWitnesses({ secretKeyHex: "0x1234", bidAmount: 100n, bidSaltHex: randomBytes32Hex() }),
+    /32-byte hex/
+  );
+
+  const ledger = new NightBidLedger({
+    contractAddrHex: contractAddr,
+    adminSecretKeyHex: adminSk,
+    minReserve: 1000n,
+    maxBudget: 10000n,
+    auditorPkHex: auditorPk,
+  });
+
+  // Cannot open reveal with 0 bids or start next round before settlement
+  assert.throws(() => ledger.openRevealPhase({ localSecretKey: () => adminSk }), /zero bids/);
+  assert.throws(
+    () => ledger.startNextRound({ localSecretKey: () => adminSk }, { minReserve: 1000n, maxBudget: 10000n, auditorPkHex: auditorPk }),
+    /settled first/
+  );
+
+  const low = createWitnesses({ secretKeyHex: randomBytes32Hex(), bidAmount: 2500n, bidSaltHex: randomBytes32Hex() });
+  const high = createWitnesses({ secretKeyHex: randomBytes32Hex(), bidAmount: 7500n, bidSaltHex: randomBytes32Hex() });
+  const outsider = createWitnesses({ secretKeyHex: randomBytes32Hex(), bidAmount: 3000n, bidSaltHex: randomBytes32Hex() });
+  const overflow = createWitnesses({ secretKeyHex: randomBytes32Hex(), bidAmount: 1n << 64n, bidSaltHex: randomBytes32Hex() });
+
+  assert.throws(() => ledger.submitSealedBid(overflow), /exceeds approved treasury budget/);
+  assert.throws(() => ledger.revealBid(low), /not in REVEAL phase/);
+
+  const subLow = ledger.submitSealedBid(low);
+  ledger.submitSealedBid(high);
+  ledger.openRevealPhase({ localSecretKey: () => adminSk });
+
+  assert.throws(() => ledger.finalizeAndIssueAuditReceipt({ localSecretKey: () => adminSk }), /No valid bid revealed/);
+  assert.throws(() => ledger.revealBid(outsider), /No sealed bid commitment/);
+
+  const resLow = ledger.revealBid(low);
+  assert.equal(resLow.isCurrentLeader, true);
+  const resHigh = ledger.revealBid(high);
+  assert.equal(resHigh.isCurrentLeader, false);
+  assert.equal(ledger.winningBid, 2500n);
+  assert.equal(ledger.winnerNullifier, subLow.nullifier);
+
+  assert.throws(() => ledger.finalizeAndIssueAuditReceipt({ localSecretKey: low.localSecretKey }), /Only RFP admin/);
+  ledger.finalizeAndIssueAuditReceipt({ localSecretKey: () => adminSk });
+  assert.throws(
+    () => ledger.startNextRound({ localSecretKey: low.localSecretKey }, { minReserve: 1000n, maxBudget: 5000n, auditorPkHex: auditorPk }),
+    /Only RFP admin/
+  );
+});

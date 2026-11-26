@@ -148,6 +148,7 @@
       <div class="nav-pills">
         <span id="lace-status" class="pill badge-violet">Checking Midnight Lace…</span>
         <a class="pill" href="./slides.html">Pitch Deck (9 Slides)</a>
+        <a class="pill" href="https://github.com/random-solver/nightbid-midnight/releases/download/v1.0.0/nightbid-demo.mp4" target="_blank" rel="noreferrer">Demo Video (MP4)</a>
         <a class="pill" href="https://github.com/random-solver/nightbid-midnight" target="_blank" rel="noreferrer">GitHub Repo</a>
         <a class="pill badge-green" href="https://github.com/random-solver/nightbid-midnight/tree/main/managed/nightbid" target="_blank" rel="noreferrer">compactc v0.36.1 Compiled</a>
       </div>
@@ -301,11 +302,25 @@ export circuit submitSealedBid(): [] {
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", merged));
       return "0x" + Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
     }
-    function strBytes(s) { return enc.encode(s); }
-    function u64Bytes(n) {
-      const b = new Uint8Array(8);
-      new DataView(b.buffer).setBigUint64(0, BigInt(n));
+    function pad32(ascii) {
+      const b = new Uint8Array(32);
+      const raw = enc.encode(ascii);
+      b.set(raw.subarray(0, 32), 0);
       return b;
+    }
+    function u64Bytes(n) {
+      const b = new Uint8Array(32);
+      new DataView(b.buffer).setBigUint64(24, BigInt(n));
+      return b;
+    }
+    function hexBytes32(hexStr) {
+      const clean = String(hexStr || "").trim().replace(/^0x/i, "");
+      if (/^[0-9a-fA-F]{64}$/.test(clean)) {
+        const out = new Uint8Array(32);
+        for (let i = 0; i < 32; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+        return out;
+      }
+      return pad32(String(hexStr || ""));
     }
     function randHex() {
       const b = crypto.getRandomValues(new Uint8Array(32));
@@ -407,8 +422,8 @@ export circuit submitSealedBid(): [] {
     el("btn-deploy").addEventListener("click", () => {
       const reserve = Number(el("min-reserve").value);
       const budget = Number(el("max-budget").value);
-      if (!(reserve > 0) || budget < reserve) {
-        setBanner("Constructor failed: maxBudget must be >= minReserve > 0.", false);
+      if (!Number.isSafeInteger(reserve) || !Number.isSafeInteger(budget) || reserve <= 0 || budget < reserve) {
+        setBanner("Constructor failed: reserve and budget must be positive integers with maxBudget >= minReserve.", false);
         return;
       }
       state.contractAddr = randHex();
@@ -430,6 +445,10 @@ export circuit submitSealedBid(): [] {
       if (state.phase !== "OPEN") return;
       const vendor = el("vendor-select").value;
       const amount = Number(el("bid-amount").value);
+      if (!Number.isSafeInteger(amount) || amount <= 0) {
+        setBanner("Invalid Uint<64> bid: enter a positive integer USD quote.", false);
+        return;
+      }
       if (amount < state.minReserve) {
         setBanner("ZK Proof Aborted Locally: Bid $" + amount.toLocaleString() + " falls below minimum reserve $" + state.minReserve.toLocaleString() + ". Nothing published on-chain.", false);
         return;
@@ -439,14 +458,14 @@ export circuit submitSealedBid(): [] {
         return;
       }
       const sk = presetKeys[vendor];
-      const nullifier = await sha256Hex(strBytes("nightbid:nullifier:v1:"), strBytes(state.contractAddr), u64Bytes(state.round), strBytes(sk));
+      const nullifier = await sha256Hex(pad32("nightbid:nullifier:v1:"), hexBytes32(state.contractAddr), u64Bytes(state.round), hexBytes32(sk));
       if (state.bids.some(b => b.nullifier === nullifier)) {
         setBanner("Anti-Sybil Assert Failed: Vendor " + vendor + " already committed nullifier " + shortHex(nullifier) + " in Round #" + state.round + ".", false);
         return;
       }
       const salt = randHex();
-      const hidingSalt = await sha256Hex(strBytes("nightbid:salt:v1:"), strBytes(state.contractAddr), u64Bytes(state.round), strBytes(sk), strBytes(salt));
-      const commitment = await sha256Hex(strBytes("nightbid:commit:v1:"), u64Bytes(amount), strBytes(hidingSalt));
+      const hidingSalt = await sha256Hex(pad32("nightbid:salt:v1:"), hexBytes32(state.contractAddr), u64Bytes(state.round), hexBytes32(sk), hexBytes32(salt));
+      const commitment = await sha256Hex(pad32("nightbid:commit:v1:"), u64Bytes(amount), hexBytes32(hidingSalt));
       state.bids.push({ vendor, amount, salt, nullifier, commitment, revealed: false });
       el("insp-salt").textContent = shortHex(hidingSalt) + " (local only)";
       el("insp-sk").textContent = shortHex(sk) + " (never leaves browser)";
@@ -475,11 +494,11 @@ export circuit submitSealedBid(): [] {
 
     el("btn-finalize").addEventListener("click", async () => {
       state.auditReceipt = await sha256Hex(
-        strBytes("nightbid:audit:v1:"),
-        strBytes(state.contractAddr),
+        pad32("nightbid:audit:v1:"),
+        hexBytes32(state.contractAddr),
         u64Bytes(state.round),
-        strBytes(state.winningCommitment),
-        strBytes(state.auditorPk),
+        hexBytes32(state.winningCommitment),
+        hexBytes32(state.auditorPk),
         u64Bytes(state.winningBid)
       );
       state.phase = "SETTLED";
@@ -489,14 +508,23 @@ export circuit submitSealedBid(): [] {
     });
 
     el("btn-next-round").addEventListener("click", () => {
+      const reserve = Number(el("min-reserve").value);
+      const budget = Number(el("max-budget").value);
+      if (!Number.isSafeInteger(reserve) || !Number.isSafeInteger(budget) || reserve <= 0 || budget < reserve) {
+        setBanner("startNextRound failed: reserve and budget must be positive integers with maxBudget >= minReserve.", false);
+        return;
+      }
       state.round += 1;
       state.phase = "OPEN";
+      state.minReserve = reserve;
+      state.maxBudget = budget;
+      state.auditorPk = el("auditor-pk").value.trim() || state.auditorPk;
       state.bids = [];
       state.winningBid = 0;
       state.winningCommitment = "";
       state.winnerNullifier = "";
       state.auditReceipt = "";
-      setBanner("Started Procurement Round #" + state.round + ". Fresh per-round nullifiers unlink all prior bids.", true);
+      setBanner("Started Procurement Round #" + state.round + " with bounds [" + reserve.toLocaleString() + ", " + budget.toLocaleString() + "]. Fresh per-round nullifiers unlink all prior bids.", true);
       render();
     });
 
