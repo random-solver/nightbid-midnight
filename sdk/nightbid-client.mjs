@@ -260,4 +260,85 @@ export class NightBidLedger {
     this.winnerNullifier = "0x" + "00".repeat(32);
     this.auditReceipt = "0x" + "00".repeat(32);
   }
+
+  /**
+   * Returns a JSON-serializable snapshot containing strictly the public Midnight
+   * ledger fields (never off-chain witnesses, keys, salts, or unrevealed bids).
+   */
+  exportPublicLedgerSnapshot() {
+    return {
+      contractAddrHex: this.contractAddrHex,
+      round: this.round.toString(),
+      phase: this.phase,
+      bidCount: this.bidCount.toString(),
+      minReserve: this.minReserve.toString(),
+      maxBudget: this.maxBudget.toString(),
+      adminPk: this.adminPk,
+      auditorPk: this.auditorPk,
+      winningBid: this.winningBid.toString(),
+      winningCommitment: this.winningCommitment,
+      winnerNullifier: this.winnerNullifier,
+      auditReceipt: this.auditReceipt,
+      commitments: Array.from(this.commitments.entries()),
+      proofLog: this.proofLog.map((entry) => ({
+        ...entry,
+        disclosed: { ...entry.disclosed },
+        keptPrivate: [...entry.keptPrivate],
+      })),
+    };
+  }
+}
+
+/**
+ * Recomputes the selective-compliance audit receipt and compares it against the
+ * expected on-chain digest. Rejects malformed inputs instead of silently passing.
+ */
+export function verifyAuditReceipt({
+  contractAddrHex,
+  round,
+  winningCommitmentHex,
+  auditorPkHex,
+  winningBid,
+  expectedReceiptHex,
+}) {
+  const hex32 = /^0x[0-9a-fA-F]{64}$/;
+  if (
+    !hex32.test(String(contractAddrHex || "")) ||
+    !hex32.test(String(winningCommitmentHex || "")) ||
+    !hex32.test(String(auditorPkHex || "")) ||
+    !hex32.test(String(expectedReceiptHex || ""))
+  ) {
+    return { valid: false, computedReceipt: null };
+  }
+  try {
+    const computedReceipt = deriveAuditReceipt(
+      contractAddrHex,
+      round,
+      winningCommitmentHex,
+      auditorPkHex,
+      winningBid
+    );
+    return {
+      valid: computedReceipt.toLowerCase() === expectedReceiptHex.toLowerCase(),
+      computedReceipt,
+    };
+  } catch {
+    return { valid: false, computedReceipt: null };
+  }
+}
+
+/**
+ * Asserts that none of the supplied private witness values (secret keys, salts,
+ * or unrevealed losing bid amounts) appear in the serialized public ledger.
+ */
+export function verifyDualLedgerPrivacyInvariant(snapshot, forbiddenPrivateSecrets) {
+  const serialized = JSON.stringify(snapshot).toLowerCase();
+  const leaked = [];
+  for (const secret of forbiddenPrivateSecrets) {
+    const needle = String(secret ?? "").trim().toLowerCase();
+    if (needle && serialized.includes(needle)) {
+      leaked.push(String(secret));
+    }
+  }
+  return { ok: leaked.length === 0, leaked };
 }

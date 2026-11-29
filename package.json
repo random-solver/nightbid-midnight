@@ -5,7 +5,8 @@
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
-    "test": "node --test tests/nightbid.test.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "simulate": "node scripts/simulate-auction.mjs",
     "compact:compile": "compact compile contracts/nightbid.compact managed/nightbid",
     "compact:compile:skip-zk": "compact compile --skip-zk contracts/nightbid.compact managed/nightbid"
   },
